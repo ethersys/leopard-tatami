@@ -87,7 +87,7 @@ fn now() -> u64 {
 }
 
 fn decode_hex(hex: &str) -> Option<Vec<u8>> {
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return None;
     }
     (0..hex.len())
@@ -186,11 +186,18 @@ async fn contact(
     }
 }
 
-// The `async` is required for #[rocket::launch] to run this function inside a tokio reactor
+// Rocket is launched and dropped inside the tokio runtime: the SMTP connection pool
+// needs a running reactor when it is dropped, otherwise shutting down panics
+#[rocket::main]
+async fn main() -> Result<(), Box<rocket::Error>> {
+    let _rocket = build().await.launch().await.map_err(Box::new)?;
+    Ok(())
+}
+
+// The `async` is required to build the SMTP transport inside a tokio reactor
 #[allow(clippy::unused_async)]
-#[rocket::launch]
-async fn launch() -> _ {
-    let _ = dotenv::dotenv();
+async fn build() -> rocket::Rocket<rocket::Build> {
+    let _ = dotenvy::dotenv();
 
     let from = std::env::var("LH_FROM").unwrap();
     let from_name = std::env::var("LH_NAME").unwrap_or("LoutreHublot".to_string());
