@@ -25,6 +25,12 @@ _Contact form mailing API_
     LH_TOKEN_MIN_DELAY=3 # seconds between fetching the token and submitting, defaults to 3
     LH_TOKEN_MAX_AGE=14400 # seconds, defaults to 4 hours
     LH_ALLOWED_ORIGIN=https://example.com # CORS origin for /contact/token, defaults to *
+
+    # anti-spam checks (all optional, each one is disabled when its variable is missing)
+    LH_FORM_ORIGINS=https://example.com,https://www.example.com # accepted Origin headers
+    LH_EXPECTED_SUBJECT="Contact from the website" # exact `subject`; `last-name` must then be empty
+    LH_REQUIRE_CONSENT=true # requires privacy-consent=accepted
+    LH_RATE_LIMIT_PER_HOUR=5 # per IP (/64 for IPv6)
     ```
   * Start **loutre_hublot** as a daemon (using systemd, screen, tmux or anything you prefer over these)
       * You can create a [`Rocket.toml`](https://rocket.rs/v0.4/guide/configuration/#rockettoml) file to configure the port amongst other things
@@ -35,8 +41,13 @@ _Contact form mailing API_
       * `email`
       * `subject`
       * `message`
-      * `company`: honeypot, must stay empty (hide it with CSS)
-      * `token`: anti-spam token, fetched with `GET /contact/token` once the page is loaded and copied into a hidden field. Submissions without a valid token, sent less than `LH_TOKEN_MIN_DELAY` seconds after fetching it or with an expired token are rejected.
+      * `website-ref`: honeypot, must stay empty (hide it with CSS). `company`, its former name, is still checked.
+      * `privacy-consent`: `accepted`, see `LH_REQUIRE_CONSENT`
+      * `token`: anti-spam token, fetched with `GET /contact/token` once the page is loaded and copied into a hidden field. Submissions without a valid token, sent less than `LH_TOKEN_MIN_DELAY` seconds after fetching it or with an expired token are rejected. A token can only be used once: fetch a new one after each submission.
+
+## Privacy
+
+IP addresses are only used by the rate limit. They are kept in memory for one hour at most, never logged by **loutre_hublot** nor written to disk. The IP is read from the `X-Real-IP` header ([`ip_header`](https://rocket.rs/guide/v0.5/configuration/)): the reverse proxy must overwrite it, otherwise it can be spoofed. Without this header, the rate limit does not apply.
 
 ## Upcoming features (or not)
 
